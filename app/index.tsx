@@ -25,7 +25,6 @@ export default function Index() {
   const [title, setTitle] = useState('');
   const [date, setDate] = useState(new Date().toISOString().split('T')[0]);
   const [category, setCategory] = useState('');
-  const [summary, setSummary] = useState('');
   const [content, setContent] = useState('');
 
   const handleLogin = async () => {
@@ -59,7 +58,7 @@ export default function Index() {
   };
 
   const handleCreatePost = async () => {
-    if (!title || !category || !summary || !content) {
+    if (!title || !category || !content) {
       Alert.alert('Error', 'Completa todos los campos');
       return;
     }
@@ -73,7 +72,6 @@ export default function Index() {
           title,
           date,
           category,
-          summary,
           content,
         }),
       });
@@ -85,7 +83,6 @@ export default function Index() {
         // Limpiar formulario
         setTitle('');
         setCategory('');
-        setSummary('');
         setContent('');
         setDate(new Date().toISOString().split('T')[0]);
       } else {
@@ -168,16 +165,6 @@ export default function Index() {
           placeholder="software, design, tech..."
           value={category}
           onChangeText={setCategory}
-        />
-
-        <Text style={styles.label}>Resumen</Text>
-        <TextInput
-          style={[styles.input, styles.textArea]}
-          placeholder="Breve descripción del artículo..."
-          value={summary}
-          onChangeText={setSummary}
-          multiline
-          numberOfLines={3}
         />
 
         <Text style={styles.label}>Contenido (Markdown)</Text>
