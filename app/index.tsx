@@ -10,8 +10,10 @@ import {
   KeyboardAvoidingView,
   Platform,
   ActivityIndicator,
+  Button,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import * as ImagePicker from 'expo-image-picker';
 
 // Cambia esto por tu URL de Vercel cuando la tengas
 const API_URL = 'https://tomasespinosa-blog.vercel.app/api';
@@ -26,6 +28,8 @@ export default function Index() {
   const [date, setDate] = useState(new Date().toISOString().split('T')[0]);
   const [category, setCategory] = useState('');
   const [content, setContent] = useState('');
+  const [uploadingImage, setUploadingImage] = useState(false);
+  const [uploadedImages, setUploadedImages] = useState<string[]>([]);
 
   const handleLogin = async () => {
     if (!password) {
@@ -54,6 +58,77 @@ export default function Index() {
       console.error(error);
     } finally {
       setLoading(false);
+    }
+  };
+
+  const handleImageUpload = async () => {
+    try {
+      // Pedir permisos
+      const { status } = await ImagePicker.requestMediaLibraryPermissionsAsync();
+      if (status !== 'granted') {
+        Alert.alert('Error', 'Necesitamos permisos para acceder a tus imágenes');
+        return;
+      }
+
+      // Seleccionar imagen
+      const result = await ImagePicker.launchImageLibraryAsync({
+        mediaTypes: ImagePicker.MediaTypeOptions.Images,
+        allowsEditing: true,
+        quality: 0.8,
+      });
+
+      if (result.canceled) return;
+
+      setUploadingImage(true);
+
+      // Preparar FormData
+      const formData = new FormData();
+      const uri = result.assets[0].uri;
+      const filename = uri.split('/').pop() || 'image.jpg';
+      const match = /\.(\w+)$/.exec(filename);
+      const type = match ? `image/${match[1]}` : 'image/jpeg';
+
+      formData.append('image', {
+        uri,
+        name: filename,
+        type,
+      } as any);
+
+      // Subir imagen
+      const response = await fetch(`${API_URL}/images/upload`, {
+        method: 'POST',
+        body: formData,
+        headers: {
+          'Content-Type': 'multipart/form-data',
+        },
+      });
+
+      const data = await response.json();
+
+      if (response.ok) {
+        const imageMarkdown = `![${filename}](${data.url})`;
+        setUploadedImages([...uploadedImages, imageMarkdown]);
+        Alert.alert(
+          'Éxito',
+          `Imagen subida: ${data.fileName}\n\nMarkdown copiado. Pégalo en tu contenido.`,
+          [
+            {
+              text: 'OK',
+              onPress: () => {
+                // Agregar al final del contenido
+                setContent(content + '\n\n' + imageMarkdown);
+              },
+            },
+          ]
+        );
+      } else {
+        Alert.alert('Error', data.error || 'Error al subir imagen');
+      }
+    } catch (error) {
+      Alert.alert('Error', 'No se pudo subir la imagen');
+      console.error(error);
+    } finally {
+      setUploadingImage(false);
     }
   };
 
@@ -178,6 +253,27 @@ export default function Index() {
         />
 
         <TouchableOpacity
+          style={[styles.imageButton, uploadingImage && styles.buttonDisabled]}
+          onPress={handleImageUpload}
+          disabled={uploadingImage}
+        >
+          {uploadingImage ? (
+            <ActivityIndicator color="white" />
+          ) : (
+            <Text style={styles.buttonText}>📷 Subir Imagen</Text>
+          )}
+        </TouchableOpacity>
+
+        {uploadedImages.length > 0 && (
+          <View style={styles.uploadedImagesContainer}>
+            <Text style={styles.uploadedImagesTitle}>Imágenes subidas:</Text>
+            {uploadedImages.map((img, idx) => (
+              <Text key={idx} style={styles.uploadedImageText}>{img}</Text>
+            ))}
+          </View>
+        )}
+
+        <TouchableOpacity
           style={[styles.button, loading && styles.buttonDisabled]}
           onPress={handleCreatePost}
           disabled={loading}
@@ -271,6 +367,13 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     marginTop: 20,
   },
+  imageButton: {
+    backgroundColor: '#3b82f6',
+    padding: 14,
+    borderRadius: 8,
+    alignItems: 'center',
+    marginTop: 16,
+  },
   buttonDisabled: {
     opacity: 0.5,
   },
@@ -278,6 +381,28 @@ const styles = StyleSheet.create({
     color: 'white',
     fontSize: 16,
     fontWeight: '600',
+  },
+  uploadedImagesContainer: {
+    backgroundColor: 'white',
+    padding: 12,
+    borderRadius: 8,
+    marginTop: 12,
+    borderWidth: 1,
+    borderColor: '#ddd',
+  },
+  uploadedImagesTitle: {
+    fontSize: 14,
+    fontWeight: '600',
+    marginBottom: 8,
+    color: '#171717',
+  },
+  uploadedImageText: {
+    fontSize: 11,
+    fontFamily: Platform.OS === 'ios' ? 'Courier' : 'monospace',
+    backgroundColor: '#f5f5f5',
+    padding: 6,
+    borderRadius: 4,
+    marginBottom: 4,
   },
   spacer: {
     height: 60,
